@@ -88,18 +88,18 @@ defmodule Entrepot.Uploader do
       def build_options(_, _, instance_opts), do: instance_opts
 
       defp fetch_storage!(upload, storage) do
-        @storages
-        |> case do
-          {m, f, a} -> apply(m, f, [upload | a])
-          storages when is_list(storages) -> storages
-        end
-        |> Keyword.fetch(storage)
-        |> case do
+        storages =
+          case @storages do
+            {m, f, a} -> apply(m, f, [upload | a])
+            storages when is_list(storages) -> storages
+          end
+
+        case Keyword.fetch(storages, storage) do
           {:ok, storage} ->
             storage
 
           _ ->
-            raise "#{storage} not found in #{__MODULE__} storages. Available: #{inspect(Keyword.keys(@storages))}"
+            raise "#{storage} not found in #{__MODULE__} storages. Available: #{inspect(Keyword.keys(storages))}"
         end
       end
 
