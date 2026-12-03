@@ -126,7 +126,7 @@ defmodule Entrepot.Storages.S3 do
     end
   end
 
-  defp prepare_s3_options(upload, opts) do
+  defp prepare_s3_options(_upload, opts) do
     Keyword.get(opts, :s3_options, opts)
     |> Keyword.put(:content_type, opts[:content_type])
     # |> IO.inspect(label: "S3 options")
