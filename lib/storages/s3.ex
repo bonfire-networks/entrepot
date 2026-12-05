@@ -196,9 +196,10 @@ defmodule Entrepot.Storages.S3 do
   defp ensure_slash("/" <> _ = path), do: path
   defp ensure_slash(path), do: "/" <> path
 
-  defp put_accelerate_host(config) do
-    Map.put(config, :host, "s3-accelerate.amazonaws.com")
-  end
+  # TODO: unused, nothing turns on S3 transfer acceleration
+  # defp put_accelerate_host(config) do
+  #   Map.put(config, :host, "s3-accelerate.amazonaws.com")
+  # end
 
 
 
