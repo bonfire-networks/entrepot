@@ -1,8 +1,16 @@
 defmodule Entrepot.Uploads.URI do
-  use ExUnit.Case
+  # Changes the app env
+  use ExUnit.Case, async: false
   @moduletag :bypass
 
   setup do
+    # Needs the real fetcher against the Bypass server
+    Application.put_env(:entrepot, :uri_fetcher, Entrepot.Fetchers.Httpc)
+
+    on_exit(fn ->
+      Application.put_env(:entrepot, :uri_fetcher, Entrepot.NetworkDisabledFetcher)
+    end)
+
     %{mock_server: Bypass.open()}
   end
 
