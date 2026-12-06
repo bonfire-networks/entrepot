@@ -43,7 +43,7 @@ defmodule Entrepot.Storages.S3 do
 
   @impl Storage
   def stream(id, opts \\ []) do
-    Client.download_file(config(opts, :bucket), id, :memory)
+    Client.download_file(config(opts, :bucket), id, :memory, opts)
     |> ex_aws_module().stream!()
   end
 
@@ -51,6 +51,7 @@ defmodule Entrepot.Storages.S3 do
   def read(id, opts \\ []) do
     case Client.get_object(config(opts, :bucket), id) |> ex_aws_module().request(opts) do
       {:ok, %{body: contents}} -> {:ok, contents}
+      {:error, {:http_error, 404, _}} -> {:error, :not_found}
       error -> handle_error(error)
     end
   end
@@ -148,7 +149,7 @@ defmodule Entrepot.Storages.S3 do
   end
 
   defp handle_error({:error, error}) do
-    {:error, "S3 storage API error: #{error |> inspect()}"}
+    {:error, error}
   end
 
   defp prepare_url_opts(opts) do

@@ -4,13 +4,19 @@ defmodule Entrepot.Storages.S3Test do
   import Mox
 
   alias Entrepot.Storages.S3
-  alias Entrepot.{MockUpload, ExAwsMock}
+  alias Entrepot.{MockUpload, UnreadableUpload, ExAwsMock}
 
   describe "put/1" do
     test "returns success tuple" do
       stub(ExAwsMock, :request, fn _, _ -> {:ok, nil} end)
 
       assert {:ok, "/hi"} = S3.put(%MockUpload{})
+    end
+
+    test "returns error when upload can't be read" do
+      stub(ExAwsMock, :request, fn _, _ -> flunk("request must not be made") end)
+
+      assert {:error, _} = S3.put(%UnreadableUpload{}, upload_with: :contents)
     end
 
     test "returns error when request fails" do
@@ -68,6 +74,30 @@ defmodule Entrepot.Storages.S3Test do
       stub(ExAwsMock, :request, fn _, _ -> {:ok, %{body: "data"}} end)
 
       assert {:ok, "data"} = S3.read("fake")
+    end
+
+    test "returns :not_found on a 404" do
+      stub(ExAwsMock, :request, fn _, _ ->
+        {:error, {:http_error, 404, %{body: "", headers: []}}}
+      end)
+
+      assert {:error, :not_found} = S3.read("fake")
+    end
+
+    test "returns other errors as they are" do
+      error = {:error, {:http_error, 500, %{body: "boom"}}}
+      stub(ExAwsMock, :request, fn _, _ -> error end)
+
+      assert ^error = S3.read("fake")
+    end
+  end
+
+  describe "stream/2" do
+    test "passes download options on to the operation" do
+      stub(ExAwsMock, :stream!, fn %{opts: opts} -> [opts] end)
+
+      assert [[chunk_size: 1, max_concurrency: 1]] =
+               "fake" |> S3.stream(chunk_size: 1, max_concurrency: 1) |> Enum.to_list()
     end
   end
 

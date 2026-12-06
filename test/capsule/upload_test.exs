@@ -1,6 +1,5 @@
 defmodule Entrepot.UploadTest do
   use ExUnit.Case
-  doctest Entrepot
 
   alias Entrepot.{Upload, Locator}
 

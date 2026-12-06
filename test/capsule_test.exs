@@ -1,6 +1,5 @@
 defmodule CapsuleTest do
   use ExUnit.Case
-  doctest Entrepot
 
   alias Entrepot.Locator
 

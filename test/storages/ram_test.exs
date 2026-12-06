@@ -1,13 +1,16 @@
 defmodule Entrepot.Storages.RAMTest do
   use ExUnit.Case
-  doctest Entrepot
 
   alias Entrepot.Storages.RAM
-  alias Entrepot.MockUpload
+  alias Entrepot.{MockUpload, UnreadableUpload}
 
   describe "put/1" do
     test "returns success tuple" do
       assert {:ok, _} = RAM.put(%MockUpload{})
+    end
+
+    test "returns the error when the upload cannot be read" do
+      assert {:error, "cannot read"} = RAM.put(%UnreadableUpload{})
     end
 
     test "prefixes id with pid serialization" do
@@ -57,6 +60,14 @@ defmodule Entrepot.Storages.RAMTest do
 
     test "returns file contents", %{id: id} do
       assert {_, "some data"} = RAM.read(id)
+    end
+  end
+
+  describe "stream/1" do
+    setup :build_ram_file
+
+    test "result can be enumerated", %{id: id} do
+      assert ["some data"] = id |> RAM.stream() |> Enum.to_list()
     end
   end
 

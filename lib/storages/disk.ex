@@ -82,11 +82,17 @@ defmodule Entrepot.Storages.Disk do
   @impl Storage
   def stream(path, opts \\ []) do
     path = path(path, opts)
-    if File.exists?(path), do: File.stream!(path, 512)
+    if File.exists?(path),
+      do: File.stream!(path, opts[:stream_opts] || [], opts[:chunk_size] || 512)
   end
 
   @impl Storage
-  def read(path, opts \\ []), do: path(path, opts) |> File.read()
+  def read(path, opts \\ []) do
+    case path(path, opts) |> File.read() do
+      {:error, :enoent} -> {:error, :not_found}
+      result -> result
+    end
+  end
 
   @impl Storage
   def url(path, opts \\ []), do: Path.join("/", path(path, opts))

@@ -1,6 +1,6 @@
 defmodule Entrepot.LocatorTest do
   use ExUnit.Case
-  doctest Entrepot
+  doctest Entrepot.Locator
 
   alias Entrepot.Locator
 

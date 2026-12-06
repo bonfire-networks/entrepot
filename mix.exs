@@ -5,7 +5,7 @@ defmodule Entrepot.MixProject do
     [
       app: :entrepot,
       description:
-        "Minimal, composable file upload, storage, and streamed data migrations for Elixir apps. Fork of Capsule.",
+        "Minimal, composable file upload, storage, and streamed data migrations for Elixir apps. Originally a fork of Capsule.",
       version: "0.11.0",
       elixir: "~> 1.10",
       start_permanent: Mix.env() == :prod,

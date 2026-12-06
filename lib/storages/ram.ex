@@ -5,16 +5,15 @@ defmodule Entrepot.Storages.RAM do
 
   @impl Storage
   def put(upload, _opts \\ []) do
-    {:ok, contents} = Upload.contents(upload)
+    with {:ok, contents} <- Upload.contents(upload),
+         {:ok, pid} <- StringIO.open(contents) do
+      serialized_pid =
+        pid
+        |> :erlang.term_to_binary()
+        |> Base.url_encode64()
 
-    {:ok, pid} = StringIO.open(contents)
-
-    serialized_pid =
-      pid
-      |> :erlang.term_to_binary()
-      |> Base.url_encode64()
-
-    {:ok, Path.join(serialized_pid, Upload.name(upload))}
+      {:ok, Path.join(serialized_pid, Upload.name(upload))}
+    end
   end
 
   def clone(id, dest_path, _opts \\ []) do
@@ -27,14 +26,15 @@ defmodule Entrepot.Storages.RAM do
   def delete(id, _opts \\ []) when is_binary(id) do
     pid = decode_pid!(id)
 
-    {:ok, _} = StringIO.close(pid)
-
-    :ok
+    case StringIO.close(pid) do
+      {:ok, _} -> :ok
+      error -> error
+    end
   end
 
   @impl Storage
   def stream(id, _opts \\ []),
-    do: {:ok, id |> decode_pid! |> IO.binstream(512)}
+    do: id |> decode_pid! |> IO.binstream(512)
 
   @impl Storage
   def read(id, _opts \\ []),

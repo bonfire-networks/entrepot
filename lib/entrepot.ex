@@ -26,8 +26,8 @@ defmodule Entrepot do
 
   ## Examples
 
-      iex> Entrepot.copy(%Locator{id: "file.txt", storage: Disk}, S3)
-      {:ok, %Locator{id: "new_id", storage: S3, metadata: %{copied_from: Disk}}}
+      Entrepot.copy(%Locator{id: "file.txt", storage: Disk}, S3)
+      #=> {:ok,%Locator{id: "new_id", storage: S3, metadata: %{copied_from: Disk}}}
   """
   def copy(locator, dest_storage, opts \\ [])
 
@@ -71,11 +71,11 @@ defmodule Entrepot do
 
   ## Examples
 
-      iex> Entrepot.add_metadata(%Locator{}, :key, "value")
-      {:ok, %Locator{metadata: %{key: "value"}}}
+      Entrepot.add_metadata(%Locator{}, :key, "value")
+      #=> {:ok, %Locator{metadata: %{key: "value"}}}
 
-      iex> Entrepot.add_metadata(%Locator{key: "value"}, %{key2: "value2"})
-      {:ok, %Locator{metadata: %{key: "value1", key2: "value2"}}}
+      Entrepot.add_metadata(%Locator{key: "value"}, %{key2: "value2"})
+      #=> {:ok,%Locator{metadata: %{key: "value1", key2: "value2"}}}
   """
   def add_metadata(%Locator{} = locator, key, val),
     do: add_metadata(locator, %{key => val})
@@ -105,11 +105,11 @@ defmodule Entrepot do
 
   ## Examples
 
-      iex> Entrepot.storage!(%Locator{storage: Disk})
-      Disk
+      Entrepot.storage!(%Locator{storage: Disk})
+      #=> Disk
 
-      iex> Entrepot.storage!(%Locator{storage: "Elixir.Disk"})
-      Disk
+      Entrepot.storage!(%Locator{storage: "Elixir.Disk"})
+      #=> Disk
   """
   def storage!(%Locator{storage: module_name}) when is_binary(module_name) do
     module_name

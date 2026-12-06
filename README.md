@@ -5,7 +5,7 @@ Minimal, composable file upload, storage, and streamed data migrations for Elixi
 [![hex package](https://img.shields.io/hexpm/v/entrepot.svg)](https://hex.pm/packages/entrepot)
 [![CI status](https://github.com/bonfire-networks/entrepot/workflows/CI/badge.svg)](https://github.com/bonfire-networks/entrepot/actions)
 
-:warning: Although it's been used in production for over a year without issue, Entrepôt is experimental and still in active development. Accepting file uploads introduces specific security vulnerabilities. Use at your own risk.
+:warning: Although it's been used in production for a few years without issue, Entrepôt is still in development. Accepting file uploads introduces specific security vulnerabilities. Use at your own risk.
 
 ## Concepts
 

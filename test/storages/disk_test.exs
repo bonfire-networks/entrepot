@@ -1,6 +1,5 @@
 defmodule Entrepot.Storages.DiskTest do
   use ExUnit.Case
-  doctest Entrepot
 
   alias Entrepot.Storages.Disk
   alias Entrepot.MockUpload
@@ -56,6 +55,39 @@ defmodule Entrepot.Storages.DiskTest do
       assert {:ok, "data"} = Disk.read("path")
 
       on_exit(fn -> File.rm!("tmp/path") end)
+    end
+
+    test "returns :not_found when there is no file" do
+      assert {:error, :not_found} = Disk.read("no_such_file")
+    end
+  end
+
+  describe "stream/2" do
+    test "streams the whole file with no options" do
+      File.write!("tmp/stream_path", "data")
+
+      assert "data" = "stream_path" |> Disk.stream() |> Enum.join()
+
+      on_exit(fn -> File.rm!("tmp/stream_path") end)
+    end
+
+    test "uses the chunk size given in chunk_size" do
+      File.write!("tmp/stream_path", "data")
+
+      chunks = "stream_path" |> Disk.stream(chunk_size: 1) |> Enum.to_list()
+
+      assert length(chunks) == byte_size("data")
+      assert "data" = Enum.join(chunks)
+
+      on_exit(fn -> File.rm!("tmp/stream_path") end)
+    end
+
+    test "passes stream_opts to File.stream! as modes" do
+      File.write!("tmp/stream_path", "data")
+
+      assert "data" = "stream_path" |> Disk.stream(stream_opts: [:read_ahead]) |> Enum.join()
+
+      on_exit(fn -> File.rm!("tmp/stream_path") end)
     end
   end
 
