@@ -80,6 +80,30 @@ defmodule Entrepot.Storages.Disk do
   end
 
   @impl Storage
+  def exists?(id, opts \\ []) when is_binary(id), do: id |> path(opts) |> File.regular?()
+
+  # a prefix is a directory, listed at any depth. Ids come back as `put` returns them: without the `root_dir`
+  @impl Storage
+  def list(prefix, opts \\ []) when is_binary(prefix) do
+    dir = path(prefix, opts)
+
+    ids =
+      Path.join(dir, "**/*")
+      |> Path.wildcard()
+      |> Enum.filter(&File.regular?/1)
+      |> Enum.map(&strip_root(&1, opts))
+
+    {:ok, ids}
+  end
+
+  defp strip_root(full_path, opts) do
+    case config(opts) |> Keyword.get(:root_dir) do
+      nil -> full_path
+      root_dir -> Path.relative_to(full_path, root_dir)
+    end
+  end
+
+  @impl Storage
   def stream(path, opts \\ []) do
     path = path(path, opts)
     if File.exists?(path),

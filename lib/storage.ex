@@ -105,4 +105,40 @@ defmodule Entrepot.Storage do
   """
   @callback delete(locator_id, [option]) :: :ok | {:error, String.t()}
   @callback delete(locator_id) :: :ok | {:error, String.t()}
+
+  @doc """
+  Whether a file is stored, without reading it.
+
+  ## Parameters
+
+  - `locator_id`: The unique identifier of the stored file.
+  - `opts`: Optional list of options.
+
+  ## Returns
+
+  - `true` / `false`: The file is there, or it is not.
+
+  A storage error (eg. a permission or network error) raises: it is not `false`, as the file may be there.
+  """
+  @callback exists?(locator_id, [option]) :: boolean()
+  @callback exists?(locator_id) :: boolean()
+
+  @doc """
+  Lists the ids of the files stored under a prefix.
+
+  ## Parameters
+
+  - `prefix`: A directory-like prefix, eg. `"data/uploads/<creator_id>/"`.
+  - `opts`: Optional list of options. `:until` is a function of the ids listed so far: once it returns true, no further page is fetched (a storage that lists in pages, as S3 does).
+
+  ## Returns
+
+  - `{:ok, [locator_id]}`: The ids under the prefix. With `:until`, at least those of the pages fetched.
+  - `{:error, term()}`: The listing failed. Never an empty list in its place.
+  """
+  @callback list(prefix :: String.t(), [option]) :: {:ok, [locator_id]} | {:error, term()}
+  @callback list(prefix :: String.t()) :: {:ok, [locator_id]} | {:error, term()}
+
+  # RAM keeps no index of what it holds: its ids are serialized pids
+  @optional_callbacks list: 2, list: 1
 end

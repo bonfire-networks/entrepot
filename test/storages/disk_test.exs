@@ -108,4 +108,39 @@ defmodule Entrepot.Storages.DiskTest do
       on_exit(fn -> File.rm!("tmp/subdir/new_path") end)
     end
   end
+
+  describe "exists?/2" do
+    test "is true for a file and false for none" do
+      File.write!("tmp/exists_path", "data")
+      on_exit(fn -> File.rm!("tmp/exists_path") end)
+
+      assert Disk.exists?("exists_path")
+      refute Disk.exists?("no_such_path")
+    end
+
+    test "is false for a directory" do
+      File.mkdir_p!("tmp/exists_dir")
+      on_exit(fn -> File.rm_rf!("tmp/exists_dir") end)
+
+      refute Disk.exists?("exists_dir")
+    end
+  end
+
+  describe "list/2" do
+    test "lists the ids under a prefix, at any depth, and not another prefix's" do
+      File.mkdir_p!("tmp/list_a/sub")
+      File.mkdir_p!("tmp/list_b")
+      File.write!("tmp/list_a/one", "1")
+      File.write!("tmp/list_a/sub/two", "2")
+      File.write!("tmp/list_b/other", "3")
+      on_exit(fn -> File.rm_rf!("tmp/list_a") && File.rm_rf!("tmp/list_b") end)
+
+      assert {:ok, ids} = Disk.list("list_a/")
+      assert Enum.sort(ids) == ["list_a/one", "list_a/sub/two"]
+    end
+
+    test "is an empty list for a prefix with nothing under it" do
+      assert {:ok, []} = Disk.list("list_none/")
+    end
+  end
 end

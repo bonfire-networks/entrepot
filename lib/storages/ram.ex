@@ -32,6 +32,15 @@ defmodule Entrepot.Storages.RAM do
     end
   end
 
+  # the id holds the pid of the file's StringIO, which stops on `delete`
+  @impl Storage
+  def exists?(id, _opts \\ []) when is_binary(id) do
+    id |> decode_pid!() |> StringIO.contents()
+    true
+  catch
+    :exit, _ -> false
+  end
+
   @impl Storage
   def stream(id, _opts \\ []),
     do: id |> decode_pid! |> IO.binstream(512)

@@ -42,6 +42,42 @@ defmodule Entrepot.Storages.S3 do
   end
 
   @impl Storage
+  def exists?(id, opts \\ []) do
+    case Client.head_object(config(opts, :bucket), id) |> ex_aws_module().request(opts) do
+      {:ok, _} -> true
+      {:error, {:http_error, 404, _}} -> false
+      # a tuple would be truthy, so an error raises
+      {:error, error} -> raise "Could not check #{id} on S3: #{inspect(error)}"
+    end
+  end
+
+  # one request per 1,000 keys, following the continuation token until the listing ends or `opts[:until]` says the caller has what it wants
+  @impl Storage
+  def list(prefix, opts \\ []) when is_binary(prefix), do: do_list(prefix, opts, nil, [])
+
+  defp do_list(prefix, opts, token, acc) do
+    request_opts = [prefix: prefix] ++ if(token, do: [continuation_token: token], else: [])
+
+    case Client.list_objects_v2(config(opts, :bucket), request_opts)
+         |> ex_aws_module().request(opts) do
+      {:ok, %{body: body}} ->
+        acc = acc ++ Enum.map(body.contents, & &1.key)
+        next = body[:next_continuation_token]
+
+        if body[:is_truncated] in [true, "true"] and is_binary(next) and next != "" and
+             not stop_listing?(opts[:until], acc),
+           do: do_list(prefix, opts, next, acc),
+           else: {:ok, acc}
+
+      error ->
+        handle_error(error)
+    end
+  end
+
+  defp stop_listing?(nil, _ids), do: false
+  defp stop_listing?(until, ids), do: until.(ids) == true
+
+  @impl Storage
   def stream(id, opts \\ []) do
     Client.download_file(config(opts, :bucket), id, :memory, opts)
     |> ex_aws_module().stream!()

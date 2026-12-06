@@ -71,6 +71,18 @@ defmodule Entrepot.Storages.RAMTest do
     end
   end
 
+  describe "exists?/2" do
+    test "is true after put and false after delete" do
+      {:ok, id} = RAM.put(%MockUpload{})
+
+      assert RAM.exists?(id)
+
+      :ok = RAM.delete(id)
+
+      refute RAM.exists?(id)
+    end
+  end
+
   defp build_ram_file(_context) do
     {:ok, pid} = StringIO.open("some data")
 
