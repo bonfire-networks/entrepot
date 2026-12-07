@@ -26,6 +26,65 @@ defmodule Entrepot.Storages.S3Test do
     end
   end
 
+  describe "put/2 with a stream" do
+    alias Entrepot.StreamUpload
+
+    # reads the upload's source as ExAws would, in the calling process
+    defp read_upload_stub(test_pid) do
+      fn
+        %ExAws.S3.Upload{} = op, _ ->
+          send(test_pid, {:parts, Enum.to_list(op.src), op.bucket, op.path})
+          {:ok, :done}
+
+        other, _ ->
+          send(test_pid, {:other_operation, other})
+          {:ok, nil}
+      end
+    end
+
+    test "sends one multipart upload whose parts are at least part_size, but the last" do
+      stub(ExAwsMock, :request, read_upload_stub(self()))
+      chunks = for i <- 1..35, do: String.duplicate(<<rem(i, 256)>>, 100)
+      upload = StreamUpload.new(chunks, name: "streamed.bin")
+
+      assert {:ok, "some/streamed.bin"} =
+               S3.put(upload, prefix: "some", bucket: "b", part_size: 1_024)
+
+      assert_received {:parts, parts, "b", "some/streamed.bin"}
+      {last, init} = List.pop_at(parts, -1)
+      assert Enum.all?(init, &(byte_size(&1) >= 1_024))
+      assert byte_size(last) > 0
+      assert Enum.join(parts) == Enum.join(chunks)
+      refute_received {:other_operation, _}
+    end
+
+    test "a stream shorter than part_size, and an empty one, are the same one upload" do
+      stub(ExAwsMock, :request, read_upload_stub(self()))
+
+      assert {:ok, _} = S3.put(StreamUpload.new(["tiny"]), part_size: 1_024)
+      assert_received {:parts, ["tiny"], _, _}
+
+      assert {:ok, _} = S3.put(StreamUpload.new([]), part_size: 1_024)
+      assert_received {:parts, [], _, _}
+    end
+
+    test "a stream that raises gives the exception" do
+      stub(ExAwsMock, :request, read_upload_stub(self()))
+      upload = StreamUpload.new(List.duplicate(String.duplicate("z", 100), 30), raise_after: 20)
+
+      assert {:error, %RuntimeError{message: "stream failed"}} =
+               S3.put(upload, part_size: 1_024)
+
+      refute_received {:parts, _, _, _}
+    end
+
+    test "an error from the request comes back" do
+      stub(ExAwsMock, :request, fn %ExAws.S3.Upload{}, _ -> {:error, :denied} end)
+
+      assert {:error, :denied} = S3.put(StreamUpload.new(["a"]), part_size: 1_024)
+    end
+  end
+
   describe "put/2 with a name" do
     test "stores the upload under that name, as Disk does" do
       test_pid = self()
@@ -94,10 +153,22 @@ defmodule Entrepot.Storages.S3Test do
 
   describe "stream/2" do
     test "passes download options on to the operation" do
-      stub(ExAwsMock, :stream!, fn %{opts: opts} -> [opts] end)
+      stub(ExAwsMock, :stream!, fn %{opts: opts}, _config -> [opts] end)
 
       assert [[chunk_size: 1, max_concurrency: 1]] =
                "fake" |> S3.stream(chunk_size: 1, max_concurrency: 1) |> Enum.to_list()
+    end
+
+    test "hands the per-call credentials to stream!/2" do
+      stub(ExAwsMock, :stream!, fn _op, config -> [config] end)
+
+      assert [config] =
+               "fake"
+               |> S3.stream(access_key_id: "KEY", secret_access_key: "SECRET")
+               |> Enum.to_list()
+
+      assert config[:access_key_id] == "KEY"
+      assert config[:secret_access_key] == "SECRET"
     end
   end
 

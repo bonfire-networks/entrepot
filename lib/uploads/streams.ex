@@ -10,6 +10,8 @@ defimpl Entrepot.Upload, for: File.Stream do
     stream
   end
 
+  def stream(stream, _opts), do: {:ok, stream}
+
   def name(%{path: path}), do: path
 end
 
@@ -21,6 +23,8 @@ defimpl Entrepot.Upload, for: Stream do
   def contents(%{} = stream) do
     stream
   end
+
+  def stream(stream, _opts), do: {:ok, stream}
 
   def name(_), do: nil
 end

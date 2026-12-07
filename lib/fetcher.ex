@@ -18,7 +18,16 @@ defmodule Entrepot.Fetcher do
     * `{:error, reason}`: the fetch failed.
 
   `Entrepot.Upload.contents/1` passes an empty `opts`.
+
+  ## The optional stream callback
+
+  `fetch_stream(uri, opts)` gives `{:ok, stream}` or `{:error, reason}`. `Entrepot.Upload.stream/2` calls it, passing `opts[:fetch_opts]` as `opts`, so a storage can write the body chunk by chunk without holding it whole.
+
+  The stream may raise while it is read (a body that ends incomplete, a size cap, a refusal partway). A caller must not take a halted stream for a whole body. A fetcher without this callback is fetched whole with `fetch/2`.
   """
 
   @callback fetch(URI.t(), keyword()) :: {:ok, binary()} | {:error, term()}
+  @callback fetch_stream(URI.t(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()}
+
+  @optional_callbacks fetch_stream: 2
 end

@@ -13,6 +13,22 @@ defmodule Entrepot.Storages.RAMTest do
       assert {:error, "cannot read"} = RAM.put(%UnreadableUpload{})
     end
 
+    test "puts a function stream of 3 chunks, read/1 gives them joined" do
+      upload = Entrepot.StreamUpload.new(["one ", "two ", "three"], name: "streamed")
+
+      assert {:ok, id} = RAM.put(upload)
+      assert {:ok, "one two three"} = RAM.read(id)
+      assert String.ends_with?(id, "/streamed")
+    end
+
+    test "a stream that raises gives the exception and leaves no process" do
+      before = length(Process.list())
+      upload = Entrepot.StreamUpload.new(["a", "b", "c"], raise_after: 2)
+
+      assert {:error, %RuntimeError{message: "stream failed"}} = RAM.put(upload)
+      assert length(Process.list()) == before
+    end
+
     test "prefixes id with pid serialization" do
       {:ok, id} = RAM.put(%MockUpload{})
 

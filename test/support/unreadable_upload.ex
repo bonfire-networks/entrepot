@@ -6,6 +6,8 @@ defmodule Entrepot.UnreadableUpload do
 
     def path(_), do: nil
 
+    def stream(_, _opts), do: nil
+
     def name(upload), do: upload.name
   end
 end

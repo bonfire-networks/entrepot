@@ -11,17 +11,23 @@ defmodule Entrepot.Storages.Disk do
            !File.exists?(destination) || opts[:force] ||
              if(opts[:skip_existing], do: {:ok, destination}) ||
              {:error, "File already exists at #{destination}"},
-         :ok <- do_put(opts[:upload_with], upload, destination) do
+         :ok <- do_put(opts[:upload_with], upload, destination, opts) do
       {:ok, path}
     end
     |> case do
       {:ok, path} -> {:ok, path}
-      {:error, error} -> {:error, "Could not store file: #{error}"}
+      # an exception (from a stream that failed) or another term that is not text comes back as is
+      {:error, error} when is_binary(error) or is_atom(error) ->
+        {:error, "Could not store file: #{error}"}
+
+      {:error, error} ->
+        {:error, error}
+
       other -> {:error, "Could not store file: #{inspect(other)}"}
     end
   end
 
-  defp do_put(_stream, %struct{} = upload, destination)
+  defp do_put(_stream, %struct{} = upload, destination, _opts)
        when struct in [File.Stream, Stream, IO.Stream] do
     create_path!(destination)
 
@@ -30,7 +36,7 @@ defmodule Entrepot.Storages.Disk do
     |> Stream.run()
   end
 
-  defp do_put(:contents, upload, destination) do
+  defp do_put(:contents, upload, destination, _opts) do
     with {:ok, contents} <- Upload.contents(upload) do
       create_path!(destination)
 
@@ -38,14 +44,14 @@ defmodule Entrepot.Storages.Disk do
     end
   end
 
-  defp do_put(_path, upload, destination) do
+  defp do_put(_path, upload, destination, opts) do
     path = Upload.path(upload)
 
     with true <- is_binary(path) and File.exists?(path) do
       create_path!(destination)
 
       if path == destination do
-        do_put(:contents, upload, destination)
+        do_put(:contents, upload, destination, opts)
       else
         with {:ok, _} <- File.copy(path, destination) do
           :ok
@@ -53,7 +59,30 @@ defmodule Entrepot.Storages.Disk do
       end
     else
       _false ->
-        do_put(:contents, upload, destination)
+        # no path: write a stream chunk by chunk if the upload has one, else its contents
+        case Upload.stream(upload, opts) do
+          {:ok, stream} -> write_stream(stream, destination)
+          {:error, _} = error -> error
+          nil -> do_put(:contents, upload, destination, opts)
+        end
+    end
+  end
+
+  # written to a sibling file and renamed when whole, so a stream that raises leaves nothing at the destination (and an existing file under `force:` stays)
+  defp write_stream(stream, destination) do
+    create_path!(destination)
+    partial = "#{destination}.part-#{System.unique_integer([:positive])}"
+    file = File.open!(partial, [:write, :raw, :binary])
+
+    try do
+      Enum.each(stream, fn chunk -> :ok = :file.write(file, chunk) end)
+      File.close(file)
+      File.rename(partial, destination)
+    rescue
+      exception ->
+        File.close(file)
+        File.rm(partial)
+        {:error, exception}
     end
   end
 

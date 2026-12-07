@@ -13,5 +13,8 @@ defimpl Entrepot.Upload, for: Plug.Upload do
     end
   end
 
+  # it has a path
+  def stream(_upload, _opts), do: nil
+
   def name(%{filename: name}), do: name
 end

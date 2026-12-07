@@ -6,6 +6,8 @@ defmodule Entrepot.MockUpload do
 
     def path(mock), do: mock.path
 
+    def stream(_mock, _opts), do: nil
+
     def name(mock), do: mock.name
   end
 end

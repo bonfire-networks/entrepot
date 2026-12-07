@@ -5,6 +5,9 @@ defmodule Entrepot.Storages.S3 do
 
   alias ExAws.S3, as: Client
 
+  # S3's minimum size of a part but the last
+  @default_part_size 5 * 1024 * 1024
+
   @impl Storage
   def put(upload, opts \\ []) do
     # `name:` is the stored name, as for Disk, else the upload's own
@@ -80,7 +83,23 @@ defmodule Entrepot.Storages.S3 do
   @impl Storage
   def stream(id, opts \\ []) do
     Client.download_file(config(opts, :bucket), id, :memory, opts)
-    |> ex_aws_module().stream!()
+    # the options are also the per-call config, so a source can have other credentials than the app's
+    |> ex_aws_module().stream!(opts)
+  end
+
+  @doc """
+  Whether two sets of options point to the same endpoint with the same credentials, so that S3 itself can copy a file from one bucket to the other (`clone/3`). If not, the file has to be read and written through this server.
+
+  Each argument is merged over the app's S3 config first.
+  """
+  def clonable?(source_opts, dest_opts) do
+    source = config(source_opts)
+    dest = config(dest_opts)
+
+    Enum.all?(
+      [:host, :scheme, :port, :region, :access_key_id, :secret_access_key, :security_token],
+      &(Keyword.get(source, &1) == Keyword.get(dest, &1))
+    )
   end
 
   @impl Storage
@@ -159,8 +178,26 @@ defmodule Entrepot.Storages.S3 do
       |> ex_aws_module().request(opts)
     else
       nil ->
-        do_put(:contents, upload, key, opts)
+        # no path: send a stream part by part if the upload has one, else its contents
+        case Upload.stream(upload, opts) do
+          {:ok, stream} -> put_stream(stream, upload, key, opts)
+          {:error, _} = error -> error
+          nil -> do_put(:contents, upload, key, opts)
+        end
     end
+  end
+
+  # ExAws makes one part per source element, so the stream is re-chunked into parts of `part_size` (S3's minimum is 5 MiB). ExAws reads the source in the calling process, so a raise comes out of `request/2` and is given back as the error. An upload cut off this way leaves its multipart upload open until a bucket lifecycle rule aborts it.
+  defp put_stream(stream, upload, key, opts) do
+    opts = config(opts)
+    s3_opts = prepare_s3_options(upload, opts)
+
+    stream
+    |> Entrepot.Rechunk.chunks(Keyword.get(opts, :part_size, @default_part_size))
+    |> Client.upload(config(opts, :bucket), key, s3_opts)
+    |> ex_aws_module().request(opts)
+  rescue
+    exception -> {:error, exception}
   end
 
   defp prepare_s3_options(_upload, opts) do

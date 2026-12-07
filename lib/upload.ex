@@ -38,10 +38,34 @@ defprotocol Entrepot.Upload do
   """
   @spec path(struct()) :: String.t() | nil
   def path(upload)
+
+  @doc """
+  Hands out the contents as a stream, for a storage that can write chunk by chunk.
+
+  `opts[:fetch_opts]` goes to the fetcher of a `URI`.
+
+  The stream may raise while it is read (a body that ends incomplete, a refusal partway). A caller must not take a halted stream for a whole body.
+
+  ## Returns
+
+  - `{:ok, Enumerable.t()}`: the contents, to be read once.
+  - `{:error, term()}`: the stream could not be opened. The caller must not fall back to `contents/1`.
+  - `nil`: this upload has no stream (it has a path, or its fetcher cannot stream), so use `path/1` or `contents/1`.
+  """
+  @spec stream(struct(), keyword()) :: {:ok, Enumerable.t()} | {:error, term()} | nil
+  def stream(upload, opts)
 end
 
 defimpl Entrepot.Upload, for: Entrepot.Locator do
   def contents(locator), do: Entrepot.storage!(locator).read(locator.id)
+
+  # Disk's `stream/2` gives `nil` for a missing file. `opts[:source_opts]` are the options of the storage the file is read from (set by `Entrepot.copy/3`)
+  def stream(locator, opts) do
+    case Entrepot.storage!(locator).stream(locator.id, Keyword.get(opts, :source_opts, [])) do
+      nil -> {:error, :not_found}
+      stream -> {:ok, stream}
+    end
+  end
 
   def name(%{metadata: %{name: name}}), do: name
   def name(%{id: id}), do: id

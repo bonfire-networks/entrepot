@@ -4,8 +4,8 @@ defmodule Entrepot.Storages.RAM do
   @behaviour Storage
 
   @impl Storage
-  def put(upload, _opts \\ []) do
-    with {:ok, contents} <- Upload.contents(upload),
+  def put(upload, opts \\ []) do
+    with {:ok, contents} <- contents(upload, opts),
          {:ok, pid} <- StringIO.open(contents) do
       serialized_pid =
         pid
@@ -13,6 +13,24 @@ defmodule Entrepot.Storages.RAM do
         |> Base.url_encode64()
 
       {:ok, Path.join(serialized_pid, Upload.name(upload))}
+    end
+  end
+
+  # RAM holds the whole file by design, so a stream is collected into one binary. A stream that raises gives the exception, and no process is opened.
+  defp contents(upload, opts) do
+    case Upload.stream(upload, opts) do
+      {:ok, stream} ->
+        try do
+          {:ok, stream |> Enum.into([]) |> IO.iodata_to_binary()}
+        rescue
+          exception -> {:error, exception}
+        end
+
+      {:error, _} = error ->
+        error
+
+      nil ->
+        Upload.contents(upload)
     end
   end
 

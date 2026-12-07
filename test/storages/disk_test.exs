@@ -48,6 +48,64 @@ defmodule Entrepot.Storages.DiskTest do
     end
   end
 
+  describe "put/2 with a stream" do
+    alias Entrepot.StreamUpload
+
+    test "writes a function stream whole" do
+      upload = StreamUpload.new(["one ", "two ", "three"], name: "streamed_ok")
+      on_exit(fn -> File.rm("tmp/streamed_ok") end)
+
+      assert is_function(elem(Entrepot.Upload.stream(upload, []), 1))
+      assert {:ok, path} = Disk.put(upload)
+      assert path =~ "streamed_ok"
+      assert File.read!("tmp/streamed_ok") == "one two three"
+    end
+
+    test "a stream that raises gives the exception and leaves no file" do
+      upload = StreamUpload.new(["a", "b", "c", "d"], name: "streamed_raise", raise_after: 2)
+      on_exit(fn -> File.rm_rf("tmp/streamed_raise") end)
+
+      assert {:error, %RuntimeError{message: "stream failed"}} = Disk.put(upload)
+      refute File.exists?("tmp/streamed_raise")
+      assert Path.wildcard("tmp/streamed_raise*") == []
+    end
+
+    test "an existing file and no force: an error, and the stream is not read" do
+      File.write!("tmp/streamed_exists", "old")
+      on_exit(fn -> File.rm("tmp/streamed_exists") end)
+      upload = StreamUpload.new(["a", "b"], name: "streamed_exists")
+
+      assert {:error, _} = Disk.put(upload)
+      assert StreamUpload.reads(upload) == 0
+      assert File.read!("tmp/streamed_exists") == "old"
+    end
+
+    test "force replaces the existing file with a whole stream, and a failed one keeps the old file" do
+      File.write!("tmp/streamed_force", "old")
+      on_exit(fn -> File.rm("tmp/streamed_force") end)
+
+      assert {:error, %RuntimeError{}} =
+               Disk.put(StreamUpload.new(["a", "b"], name: "streamed_force", raise_after: 1),
+                 force: true
+               )
+
+      assert File.read!("tmp/streamed_force") == "old"
+
+      assert {:ok, _} = Disk.put(StreamUpload.new(["new"], name: "streamed_force"), force: true)
+      assert File.read!("tmp/streamed_force") == "new"
+    end
+
+    test "an upload with a path still goes by its path" do
+      File.write!("tmp/streamed_src", "from path")
+      on_exit(fn -> File.rm("tmp/streamed_src") && File.rm("tmp/streamed_dst") end)
+
+      assert {:ok, _} =
+               Disk.put(%MockUpload{name: "streamed_dst", path: "tmp/streamed_src"})
+
+      assert File.read!("tmp/streamed_dst") == "from path"
+    end
+  end
+
   describe "read/1" do
     test "returns success tuple with data" do
       File.write!("tmp/path", "data")
